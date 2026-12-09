@@ -73,7 +73,8 @@ const { data, loading, error, source, refresh } = useGeoLocation({
 {
   latitude: number;
   longitude: number;
-  lookupSource: 'coordinates' | 'ipGeolocation';
+  lookupSource: 'coordinates' | 'ip geolocation';
+  localityLanguageRequested?: string;
   continent: string;
   continentCode: string;
   countryName: string;
@@ -82,8 +83,10 @@ const { data, loading, error, source, refresh } = useGeoLocation({
   principalSubdivisionCode: string;  // e.g. "AU-SA"
   city: string;
   locality: string;                  // Neighbourhood/suburb
-  postcode: string;
-  plusCode: string;                  // Google Plus Code
+  postcode?: string;
+  plusCode?: string;                 // Google Plus Code
+  fips?: string;                     // US FIPS code
+  csdCode?: string;                  // Canada CSD code
   localityInfo: {
     administrative: [...],           // Country → state → city hierarchy
     informative: [...]               // Continent, timezone, etc.
@@ -139,30 +142,31 @@ if (error) {
 }
 ```
 
-A **402 error** means your IP address was blocked for violating the fair-use policy (e.g., attempting to geocode pre-stored coordinates or making requests from a server). See [Fair Use Policy](#fair-use-policy) below.
+A **402 error** means your IP address was temporarily blocked for violating the fair-use policy (e.g., attempting to geocode pre-stored coordinates or making requests from a server). You can request a review. See [Fair Use Policy](#fair-use-policy) below.
 
 ## Fair Use Policy
 
-This library uses BigDataCloud's free client-side reverse geocoding API, which is governed by a [Fair Use Policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-apis).
+This library uses BigDataCloud's free client-side reverse geocoding API, which is governed by a [Fair Use Policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api).
 
-**They resolve the current device's real-time GPS location only.** See the full policy at: https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-apis
+**They resolve the current device's real-time GPS location only.** See the full policy at: https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api
 
 Key requirements:
 - **Client-side only** — requests must originate directly from the device being located (browser or mobile app), not from a server or automated script
 - **Real-time coordinates only** — only fresh GPS/WiFi coordinates obtained at the moment of the call are permitted. Pre-stored, cached, or externally-sourced coordinates are not allowed
-- **User consent required** — coordinates must be obtained via platform geolocation APIs with the user's explicit permission
+- **User consent required** — coordinates must be obtained via platform geolocation APIs with permission
 
 This library enforces these requirements by:
 - Requesting fresh location fixes (`maximumAge: 0`)
 - Not caching or persisting coordinates
 - Automatically falling back to IP geolocation if GPS permission is denied
 
-Violations result in a **402 error and your IP address being blocked**.
+Violations may result in a **temporary IP-level ban (402 error)** that you can request a review for.
 
 ### For Server-Side or Bulk Geocoding
 
 If you need to geocode coordinates you already have, or need server-side geocoding, use BigDataCloud's keyed APIs instead:
-- [Reverse Geocoding API](https://www.bigdatacloud.com/docs/sdks) — includes SDKs for Node.js, Python, Java, Go, PHP, and more
+- [Reverse Geocoding API](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api) — keyed server-side API
+- [BigDataCloud SDKs](https://www.bigdatacloud.com/docs/sdks) — includes SDKs for Node.js, Python, Java, Go, PHP, and more
 - Free tier: 50,000 queries per month
 
 ## Documentation

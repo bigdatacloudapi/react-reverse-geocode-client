@@ -7,6 +7,7 @@ export interface LocationData {
   latitude: number;
   longitude: number;
   lookupSource: "coordinates" | "ip geolocation";
+  localityLanguageRequested?: string;
   continent: string;
   continentCode: string;
   countryName: string;
@@ -15,14 +16,17 @@ export interface LocationData {
   principalSubdivisionCode: string;
   city: string;
   locality: string;
-  postcode: string;
-  plusCode: string;
+  postcode?: string;
+  plusCode?: string;
+  fips?: string;
+  csdCode?: string;
   localityInfo: {
     administrative: Array<{
       name: string;
       description: string;
       order: number;
-      adminLevel: number;
+      adminLevel?: number;
+      isoName?: string;
       isoCode?: string;
       wikidataId?: string;
       geonameId?: number;
@@ -31,6 +35,7 @@ export interface LocationData {
       name: string;
       description: string;
       order: number;
+      isoName?: string;
       isoCode?: string;
       wikidataId?: string;
       geonameId?: number;
@@ -160,7 +165,10 @@ export function useGeoLocation(
         err instanceof Error ? err.message : "Failed to detect location"
       );
     } finally {
-      setLoading(false);
+      // Only update loading state if this request wasn't superseded
+      if (!signal.aborted && abortControllerRef.current?.signal === signal) {
+        setLoading(false);
+      }
     }
   }, [language, timeout]);
 
