@@ -178,7 +178,9 @@ Full API documentation: https://www.bigdatacloud.com/docs/api/free-reverse-geoco
 
 ## Privacy
 
-This library does not log or store location data on the device. For information about how BigDataCloud processes coordinates sent to its API, please refer to BigDataCloud's privacy documentation.
+Requests to this free endpoint carry no API key, so BigDataCloud cannot link them to any app, website or person. BigDataCloud does not log requests in full; it keeps only limited samples of request data for service monitoring and abuse prevention. See the [BigDataCloud Privacy and Cookie Policy](https://www.bigdatacloud.com/privacy-and-cookie-policy).
+
+This library itself does not log or store location data on the device.
 
 ## License
 
