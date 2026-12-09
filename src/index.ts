@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 const API_URL =
   "https://api.bigdatacloud.net/data/reverse-geocode-client";
@@ -6,7 +6,8 @@ const API_URL =
 export interface LocationData {
   latitude: number;
   longitude: number;
-  lookupSource: "coordinates" | "ipGeolocation";
+  lookupSource: "coordinates" | "ip geolocation";
+  localityLanguageRequested?: string;
   continent: string;
   continentCode: string;
   countryName: string;
@@ -15,14 +16,17 @@ export interface LocationData {
   principalSubdivisionCode: string;
   city: string;
   locality: string;
-  postcode: string;
-  plusCode: string;
+  postcode?: string;
+  plusCode?: string;
+  fips?: string;
+  csdCode?: string;
   localityInfo: {
     administrative: Array<{
       name: string;
       description: string;
       order: number;
-      adminLevel: number;
+      adminLevel?: number;
+      isoName?: string;
       isoCode?: string;
       wikidataId?: string;
       geonameId?: number;
@@ -31,6 +35,7 @@ export interface LocationData {
       name: string;
       description: string;
       order: number;
+      isoName?: string;
       isoCode?: string;
       wikidataId?: string;
       geonameId?: number;
@@ -95,8 +100,17 @@ export function useGeoLocation(
   const [loading, setLoading] = useState(!manual);
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<"gps" | "ip" | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchLocation = useCallback(async () => {
+    // Cancel any in-flight request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
+    abortControllerRef.current = new AbortController();
+    const signal = abortControllerRef.current.signal;
+
     setLoading(true);
     setError(null);
 
@@ -112,7 +126,7 @@ export function useGeoLocation(
               navigator.geolocation.getCurrentPosition(resolve, reject, {
                 enableHighAccuracy: true,
                 timeout,
-                maximumAge: 60000,
+                maximumAge: 0,
               });
             }
           );
@@ -129,8 +143,11 @@ export function useGeoLocation(
         url += `&latitude=${lat}&longitude=${lng}`;
       }
 
-      const res = await fetch(url);
+      const res = await fetch(url, { signal });
       if (!res.ok) {
+        if (res.status === 402) {
+          throw new Error("Request blocked: fair-use policy violation. This API is for real-time device location only.");
+        }
         throw new Error(`API returned ${res.status}`);
       }
 
@@ -138,14 +155,20 @@ export function useGeoLocation(
 
       setData(locationData);
       setSource(
-        locationData.lookupSource === "ipGeolocation" ? "ip" : "gps"
+        locationData.lookupSource === "ip geolocation" ? "ip" : "gps"
       );
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
+      }
       setError(
         err instanceof Error ? err.message : "Failed to detect location"
       );
     } finally {
-      setLoading(false);
+      // Only update loading state if this request wasn't superseded
+      if (!signal.aborted && abortControllerRef.current?.signal === signal) {
+        setLoading(false);
+      }
     }
   }, [language, timeout]);
 
@@ -153,11 +176,16 @@ export function useGeoLocation(
     if (!manual) {
       fetchLocation();
     }
+
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, [manual, fetchLocation]);
 
   return { data, loading, error, source, refresh: fetchLocation };
 }
-
 
 
 export { useGeoLocation as useLocation };

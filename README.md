@@ -25,6 +25,7 @@ function App() {
     <div>
       <h1>📍 {data?.city}, {data?.countryName}</h1>
       <p>Region: {data?.principalSubdivision}</p>
+      <p>Locality: {data?.locality}</p>
       <p>Postcode: {data?.postcode}</p>
       <p>Detected via: {source}</p>
     </div>
@@ -42,8 +43,6 @@ That's it. No API key, no account, no configuration.
 2. **IP fallback** — if GPS is denied or unavailable, automatically falls back to IP geolocation
 3. **Same response** — identical JSON structure regardless of detection method
 
-The response includes city, country, region, postcode, timezone, and detailed administrative/informative locality data in 100+ languages.
-
 ## API
 
 ### `useGeoLocation(options?)`
@@ -51,7 +50,7 @@ The response includes city, country, region, postcode, timezone, and detailed ad
 React hook that detects the user's location on mount.
 
 ```tsx
-const { data, loading, error, source, refresh } = useLocation({
+const { data, loading, error, source, refresh } = useGeoLocation({
   language: 'en',           // Locality language (ISO 639-1). Default: 'en'
   manual: false,            // Don't fetch on mount. Default: false
   timeout: 10000,           // GPS timeout in ms. Default: 10000
@@ -68,24 +67,26 @@ const { data, loading, error, source, refresh } = useLocation({
 | `source` | `'gps' \| 'ip' \| null` | How location was determined |
 | `refresh` | `() => void` | Manually trigger a new detection |
 
-
 ### Response Data
 
 ```ts
 {
   latitude: number;
   longitude: number;
-  lookupSource: 'coordinates' | 'ipGeolocation';
+  lookupSource: 'coordinates' | 'ip geolocation';
+  localityLanguageRequested?: string;
   continent: string;
   continentCode: string;
   countryName: string;
   countryCode: string;
   principalSubdivision: string;      // State/province
-  principalSubdivisionCode: string;  // e.g. "US-CA"
+  principalSubdivisionCode: string;  // e.g. "AU-SA"
   city: string;
   locality: string;                  // Neighbourhood/suburb
-  postcode: string;
-  plusCode: string;                   // Google Plus Code
+  postcode?: string;
+  plusCode?: string;                 // Google Plus Code
+  fips?: string;                     // US FIPS code
+  csdCode?: string;                  // Canada CSD code
   localityInfo: {
     administrative: [...],           // Country → state → city hierarchy
     informative: [...]               // Continent, timezone, etc.
@@ -127,36 +128,63 @@ The hook is client-side only — it checks for `navigator` before accessing geol
 import { useGeoLocation } from '@bigdatacloudapi/react-reverse-geocode-client';
 ```
 
-## Why BigDataCloud?
+## Error Handling
 
-- ✅ **Free forever** — no API key, no account, no credit card
-- ✅ **Privacy-first** — anonymous, no user tracking, GDPR compliant
-- ✅ **GPS + IP fallback** — one hook handles both seamlessly
-- ✅ **100+ languages** — locality names in any language
-- ✅ **Fast** — sub-millisecond response times, global CDN
-- ✅ **Accurate** — powered by [patented IP geolocation technology](https://www.bigdatacloud.com/insights/ip-geolocation-accuracy-report)
+The hook handles common errors:
+
+```tsx
+const { error } = useGeoLocation();
+
+if (error) {
+  // GPS permission denied → falls back to IP automatically
+  // Network error → "Failed to detect location"
+  // HTTP 402 → "Request blocked: fair-use policy violation..."
+}
+```
+
+A **402 error** means your IP address was temporarily blocked for violating the fair-use policy (e.g., attempting to geocode pre-stored coordinates or making requests from a server). You can request a review. See [Fair Use Policy](#fair-use-policy) below.
 
 ## Fair Use Policy
 
-This library uses BigDataCloud's free client-side reverse geocoding API (`api.bigdatacloud.net`), governed by the [Fair Use Policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api).
+This library uses BigDataCloud's free client-side reverse geocoding API, which is governed by a [Fair Use Policy](https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api).
 
-**This API is for resolving the current, real-time location of the calling device only.**
+**They resolve the current device's real-time GPS location only.** See the full policy at: https://www.bigdatacloud.com/docs/article/fair-use-policy-for-free-client-side-reverse-geocoding-api
 
-Key rules:
-- **Client-side only** — requests must originate directly from the device being located, not from a server or automated script
-- **Real-time coordinates only** — only live GPS/WiFi coordinates obtained at the moment of the call are permitted. Pre-stored, cached, or externally-sourced coordinates are strictly **not allowed**
-- **User consent required** — coordinates must be obtained via platform geolocation APIs with the user's explicit permission
+Key requirements:
+- **Client-side only** — requests must originate directly from the device being located (browser or mobile app), not from a server or automated script
+- **Real-time coordinates only** — only fresh GPS/WiFi coordinates obtained at the moment of the call are permitted. Pre-stored, cached, or externally-sourced coordinates are not allowed
+- **User consent required** — coordinates must be obtained via platform geolocation APIs with permission
 
-Violations result in a **402 error and your IP address being banned**.
+This library enforces these requirements by:
+- Requesting fresh location fixes (`maximumAge: 0`)
+- Not caching or persisting coordinates
+- Automatically falling back to IP geolocation if GPS permission is denied
 
-If you need to geocode coordinates you already have, or need server-side geocoding, use the [Reverse Geocoding API](https://www.bigdatacloud.com/docs/reverse-geocoding) with a free API key instead — it includes 50,000 free queries per month.
+Violations may result in a **temporary IP-level ban (402 error)** that you can request a review for.
+
+### For Server-Side or Bulk Geocoding
+
+If you need to geocode coordinates you already have, or need server-side geocoding, use BigDataCloud's keyed APIs instead:
+- [Reverse Geocoding API](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api) — keyed server-side API
+- [BigDataCloud SDKs](https://www.bigdatacloud.com/docs/sdks) — includes SDKs for Node.js, Python, Java, Go, PHP, and more
+- Free tier: 50,000 queries per month
+
+## Documentation
+
+Full API documentation: https://www.bigdatacloud.com/docs/api/free-reverse-geocode-to-city-api
 
 ## Need More?
 
+- **Server-side geocoding** — [BigDataCloud SDKs](https://www.bigdatacloud.com/docs/sdks)
 - **Full IP geolocation** — [IP Geolocation API](https://www.bigdatacloud.com/ip-geolocation)
-- **Server-side geocoding** — [Reverse Geocoding API](https://www.bigdatacloud.com/reverse-geocoding)
-- **AI integration** — [MCP Server](https://www.npmjs.com/package/@bigdatacloudapi/mcp-server) for AI assistants
+- **AI integration** — [MCP Server](https://www.npmjs.com/package/@bigdatacloudapi/mcp-server)
 - **Node.js client** — [`@bigdatacloudapi/client`](https://www.npmjs.com/package/@bigdatacloudapi/client)
+
+## Privacy
+
+Requests to this free endpoint carry no API key, so BigDataCloud cannot link them to any app, website or person. BigDataCloud does not log requests in full; it keeps only limited samples of request data for service monitoring and abuse prevention. See the [BigDataCloud Privacy and Cookie Policy](https://www.bigdatacloud.com/privacy-and-cookie-policy).
+
+This library itself does not log or store location data on the device.
 
 ## License
 
